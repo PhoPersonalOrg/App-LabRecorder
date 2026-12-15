@@ -86,6 +86,7 @@ struct SegmentedLayoutStreamsTab: View {
 
 struct SegmentedLayoutStudyBidsTab: View {
     @Binding var model: SegmentedStudyBidsModel
+    @Binding var tryAutoUpload: Bool
 
     private let modalities = ["eeg", "ieeg", "meg", "motion"]
 
@@ -100,6 +101,8 @@ struct SegmentedLayoutStudyBidsTab: View {
 
             VStack(spacing: 0) {
                 studyRootRow
+                divider
+                autoUploadRow
                 if LabRecorderFeatureFlags.bidsMetadata {
                     divider
                     bidsToggleRow
@@ -120,6 +123,26 @@ struct SegmentedLayoutStudyBidsTab: View {
             )
             .clipShape(RoundedRectangle(cornerRadius: LabRecorderDesignTokens.Radii.xl, style: .continuous))
         }
+    }
+
+    private var autoUploadRow: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Try auto-upload")
+                    .font(LabRecorderDesignTokens.Typography.captionSemibold)
+                    .foregroundStyle(LabRecorderDesignTokens.Colors.nearWhite)
+                Text("Upload to Dropbox when recording stops (requires prior sign-in)")
+                    .font(LabRecorderDesignTokens.Typography.caption)
+                    .foregroundStyle(LabRecorderDesignTokens.Colors.secondaryText)
+            }
+            Spacer(minLength: LabRecorderDesignTokens.Spacing.sm)
+            Toggle("", isOn: $tryAutoUpload)
+                .labelsHidden()
+                .tint(LabRecorderDesignTokens.Colors.green)
+                .accessibilityIdentifier("tryAutoUpload")
+                .accessibilityLabel("Try auto-upload to Dropbox")
+        }
+        .padding(LabRecorderDesignTokens.Spacing.md)
     }
 
     private var studyRootRow: some View {
@@ -480,8 +503,9 @@ struct SegmentedLayoutTelemetryTab: View {
 
 #Preview("Study BIDS Tab") {
     @Previewable @State var model = SegmentedLayoutSampleData.preview.studyBids
+    @Previewable @State var tryAutoUpload = false
     ScrollView {
-        SegmentedLayoutStudyBidsTab(model: $model)
+        SegmentedLayoutStudyBidsTab(model: $model, tryAutoUpload: $tryAutoUpload)
             .padding()
     }
     .background(LabRecorderDesignTokens.Colors.background)

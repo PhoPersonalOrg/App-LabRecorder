@@ -4,6 +4,8 @@ import SwiftUI
 /// Project `15853052594003468744` / screen `568ec19f8f734677b29b6651beb5a498`
 public struct SegmentedLayoutScreen: View {
     @Binding private var activeRecordingPath: String
+    @Environment(DropboxRecordingUploader.self) private var dropboxUploader
+    @AppStorage("labRecorder.tryAutoUpload") private var tryAutoUpload = false
 
     @State private var model: SegmentedLayoutModel
     @State private var selectedTab: SegmentedLayoutTab = .streams
@@ -107,7 +109,10 @@ public struct SegmentedLayoutScreen: View {
                 onRefresh: { refreshStreams() }
             )
         case .studyBids:
-            SegmentedLayoutStudyBidsTab(model: $model.studyBids)
+            SegmentedLayoutStudyBidsTab(
+                model: $model.studyBids,
+                tryAutoUpload: $tryAutoUpload
+            )
         case .telemetry:
             SegmentedLayoutTelemetryTab(
                 hud: model.hud,
@@ -218,6 +223,8 @@ public struct SegmentedLayoutScreen: View {
             refreshHUDDerivedFields()
             return
         }
+        let finishedPath = recordingPath
+        let shouldAutoUpload = tryAutoUpload
         Task {
             await engine.stop()
             await MainActor.run {
@@ -229,6 +236,9 @@ public struct SegmentedLayoutScreen: View {
                 model.hud.isStandby = true
                 model.hud.statusTitle = "STANDBY • READY"
                 refreshHUDDerivedFields()
+                if shouldAutoUpload, !finishedPath.isEmpty {
+                    dropboxUploader.tryAutoUpload(fileURL: URL(fileURLWithPath: finishedPath))
+                }
             }
         }
     }
@@ -295,6 +305,7 @@ public struct SegmentedLayoutScreen: View {
 
 #Preview("Segmented Layout") {
     SegmentedLayoutScreen()
+        .environment(DropboxRecordingUploader())
 }
 
 #Preview("Recording State") {
@@ -305,4 +316,5 @@ public struct SegmentedLayoutScreen: View {
     model.hud.duration = "00:04:12"
     model.hud.dataSize = "2.4 MB"
     return SegmentedLayoutScreen(model: model)
+        .environment(DropboxRecordingUploader())
 }

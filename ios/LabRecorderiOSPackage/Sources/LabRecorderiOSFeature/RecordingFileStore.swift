@@ -24,6 +24,21 @@ public struct RecordingFileItem: Identifiable, Equatable, Sendable {
         self.modificationDate = modificationDate
     }
 
+    /// Builds an item from a finished recording path (size/date from disk).
+    public static func fromFileURL(_ fileURL: URL, root: URL? = nil) throws -> RecordingFileItem {
+        let values = try fileURL.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey])
+        guard values.isRegularFile == true else {
+            throw RecordingFileStoreError.notFound
+        }
+        let resolvedRoot = root ?? fileURL.deletingLastPathComponent()
+        return RecordingFileItem(
+            url: fileURL,
+            root: resolvedRoot,
+            sizeBytes: Int64(values.fileSize ?? 0),
+            modificationDate: values.contentModificationDate ?? .distantPast
+        )
+    }
+
     public var sizeKB: Int64 { sizeBytes / 1024 }
 }
 

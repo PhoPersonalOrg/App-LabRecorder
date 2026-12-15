@@ -168,6 +168,22 @@ public final class DropboxRecordingUploader {
         beginAuthorization()
     }
 
+    /// Silent single-file upload after stop. Never starts OAuth; no-ops if not ready.
+    public func tryAutoUpload(fileURL: URL) {
+        let configured = Self.ensureConfigured() == nil
+        guard DropboxUploadPlanning.shouldAttemptAutoUpload(
+            enabled: true,
+            finishedPath: fileURL.path,
+            isConfigured: configured,
+            isAuthorized: isAuthorized,
+            isUploading: isUploading
+        ) else {
+            return
+        }
+        guard let item = try? RecordingFileItem.fromFileURL(fileURL) else { return }
+        Task { await uploadAll(items: [item], activeRecordingPath: "") }
+    }
+
     public func uploadAll(
         items: [RecordingFileItem],
         activeRecordingPath: String

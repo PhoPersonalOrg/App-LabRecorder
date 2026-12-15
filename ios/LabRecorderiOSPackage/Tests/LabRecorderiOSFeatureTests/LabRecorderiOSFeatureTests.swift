@@ -119,3 +119,63 @@ import Testing
     #expect(partition.skippedActive.isEmpty)
     #expect(partition.toUpload.count == 1)
 }
+
+@Test func dropboxShouldAttemptAutoUploadGatesOnFlagAndAuth() {
+    #expect(
+        DropboxUploadPlanning.shouldAttemptAutoUpload(
+            enabled: true,
+            finishedPath: "/tmp/run.xdf",
+            isConfigured: true,
+            isAuthorized: true,
+            isUploading: false
+        )
+    )
+    #expect(
+        !DropboxUploadPlanning.shouldAttemptAutoUpload(
+            enabled: false,
+            finishedPath: "/tmp/run.xdf",
+            isConfigured: true,
+            isAuthorized: true,
+            isUploading: false
+        )
+    )
+    #expect(
+        !DropboxUploadPlanning.shouldAttemptAutoUpload(
+            enabled: true,
+            finishedPath: "",
+            isConfigured: true,
+            isAuthorized: true,
+            isUploading: false
+        )
+    )
+    #expect(
+        !DropboxUploadPlanning.shouldAttemptAutoUpload(
+            enabled: true,
+            finishedPath: "/tmp/run.xdf",
+            isConfigured: true,
+            isAuthorized: false,
+            isUploading: false
+        )
+    )
+    #expect(
+        !DropboxUploadPlanning.shouldAttemptAutoUpload(
+            enabled: true,
+            finishedPath: "/tmp/run.xdf",
+            isConfigured: true,
+            isAuthorized: true,
+            isUploading: true
+        )
+    )
+}
+
+@Test func recordingFileItemFromFileURLReadsSize() throws {
+    let fm = FileManager.default
+    let url = fm.temporaryDirectory.appendingPathComponent("lr_item_\(UUID().uuidString).xdf")
+    let payload = Data("xdf-bytes".utf8)
+    try payload.write(to: url)
+    defer { try? fm.removeItem(at: url) }
+
+    let item = try RecordingFileItem.fromFileURL(url)
+    #expect(item.name == url.lastPathComponent)
+    #expect(item.sizeBytes == Int64(payload.count))
+}

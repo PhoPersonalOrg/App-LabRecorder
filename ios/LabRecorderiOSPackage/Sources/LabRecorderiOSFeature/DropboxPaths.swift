@@ -48,4 +48,18 @@ public enum DropboxUploadPlanning: Sendable {
         }
         return Partition(toUpload: toUpload, skippedActive: skipped)
     }
+
+    /// Whether a post-stop auto-upload should attempt network work (no OAuth).
+    public static func shouldAttemptAutoUpload(
+        enabled: Bool,
+        finishedPath: String,
+        isConfigured: Bool,
+        isAuthorized: Bool,
+        isUploading: Bool
+    ) -> Bool {
+        guard enabled else { return false }
+        guard !finishedPath.isEmpty else { return false }
+        guard isConfigured, isAuthorized, !isUploading else { return false }
+        return true
+    }
 }
