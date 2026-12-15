@@ -4,5 +4,7 @@
 
 #include "Shared.xcconfig"
 
-// No additional debug-specific overrides needed
-// All debug settings use Xcode project defaults
+// Dev install identity — distinct from Release so both can coexist on device
+PRODUCT_BUNDLE_IDENTIFIER = com.PhoHale.labrecorderios.dev
+PRODUCT_DISPLAY_NAME = LabRecorder Dev
+INFOPLIST_KEY_CFBundleDisplayName = LabRecorder Dev
