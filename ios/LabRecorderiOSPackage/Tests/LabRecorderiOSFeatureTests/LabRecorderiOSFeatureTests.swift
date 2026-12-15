@@ -74,3 +74,48 @@ import Testing
     }
     #expect(fm.fileExists(atPath: fileURL.path))
 }
+
+@Test func dropboxRemotePathJoinsFolderAndFileName() {
+    #expect(
+        DropboxPaths.remotePath(forFileName: "run.xdf")
+            == "/Databases/UnparsedData/LabRecorderStudies/sub-P001/run.xdf"
+    )
+    #expect(
+        DropboxPaths.remotePath(forFileName: "/run.xdf", folder: "/Databases/UnparsedData/LabRecorderStudies/sub-P001/")
+            == "/Databases/UnparsedData/LabRecorderStudies/sub-P001/run.xdf"
+    )
+}
+
+@Test func dropboxUploadPlanningSkipsActiveRecording() throws {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.appendingPathComponent("lr_dropbox_\(UUID().uuidString)", isDirectory: true)
+    try fm.createDirectory(at: root, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: root) }
+
+    let live = root.appendingPathComponent("live.xdf")
+    let done = root.appendingPathComponent("done.xdf")
+    try Data("live".utf8).write(to: live)
+    try Data("done".utf8).write(to: done)
+    try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_000)], ofItemAtPath: live.path)
+    try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: 2_000)], ofItemAtPath: done.path)
+
+    let store = RecordingFileStore(rootURL: root)
+    let items = try store.listXDFFiles()
+    let partition = DropboxUploadPlanning.partition(items: items, activeRecordingPath: live.path)
+
+    #expect(partition.skippedActive.map(\.name) == ["live.xdf"])
+    #expect(partition.toUpload.map(\.name) == ["done.xdf"])
+}
+
+@Test func dropboxUploadPlanningUploadsAllWhenNoActivePath() throws {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.appendingPathComponent("lr_dropbox_all_\(UUID().uuidString)", isDirectory: true)
+    try fm.createDirectory(at: root, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: root) }
+
+    try Data("a".utf8).write(to: root.appendingPathComponent("a.xdf"))
+    let items = try RecordingFileStore(rootURL: root).listXDFFiles()
+    let partition = DropboxUploadPlanning.partition(items: items, activeRecordingPath: "")
+    #expect(partition.skippedActive.isEmpty)
+    #expect(partition.toUpload.count == 1)
+}

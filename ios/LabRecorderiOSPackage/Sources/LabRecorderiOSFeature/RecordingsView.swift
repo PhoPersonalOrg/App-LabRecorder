@@ -3,10 +3,14 @@ import SwiftUI
 public struct RecordingsView: View {
     var activeRecordingPath: String = ""
 
+    @Environment(DropboxRecordingUploader.self) private var dropboxUploader
+
     @State private var items: [RecordingFileItem] = []
     @State private var loadError: String?
     @State private var pendingDelete: RecordingFileItem?
     @State private var alertMessage: String?
+    @State private var alertTitle = "Unable to delete"
+    @State private var showUploadSummary = false
 
     public init(activeRecordingPath: String = "") {
         self.activeRecordingPath = activeRecordingPath
@@ -36,8 +40,35 @@ public struct RecordingsView: View {
                     }
                 }
             }
+            .overlay {
+                if dropboxUploader.isUploading {
+                    ZStack {
+                        Color.black.opacity(0.15).ignoresSafeArea()
+                        ProgressView("Uploading to Dropbox…")
+                            .padding(20)
+                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    .accessibilityIdentifier("uploadAllProgress")
+                }
+            }
             .navigationTitle("Recordings")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        dropboxUploader.requestUploadAll(
+                            items: items,
+                            activeRecordingPath: activeRecordingPath
+                        )
+                    } label: {
+                        if dropboxUploader.isUploading {
+                            ProgressView()
+                        } else {
+                            Label("Upload all", systemImage: "icloud.and.arrow.up")
+                        }
+                    }
+                    .disabled(items.isEmpty || dropboxUploader.isUploading)
+                    .accessibilityIdentifier("uploadAllRecordings")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         reload()
@@ -49,6 +80,15 @@ public struct RecordingsView: View {
             }
             .refreshable { reload() }
             .onAppear { reload() }
+            .onChange(of: dropboxUploader.lastSummary) { _, summary in
+                guard summary != nil else { return }
+                showUploadSummary = true
+            }
+            .onChange(of: dropboxUploader.lastErrorMessage) { _, message in
+                guard let message else { return }
+                alertTitle = "Dropbox"
+                alertMessage = message
+            }
             .confirmationDialog(
                 "Delete recording?",
                 isPresented: Binding(
@@ -68,7 +108,7 @@ public struct RecordingsView: View {
                 Text("Remove \(item.name)? This cannot be undone.")
             }
             .alert(
-                "Unable to delete",
+                alertTitle,
                 isPresented: Binding(
                     get: { alertMessage != nil },
                     set: { if !$0 { alertMessage = nil } }
@@ -77,6 +117,14 @@ public struct RecordingsView: View {
                 Button("OK", role: .cancel) { alertMessage = nil }
             } message: {
                 Text(alertMessage ?? "")
+            }
+            .alert(
+                "Dropbox upload",
+                isPresented: $showUploadSummary
+            ) {
+                Button("OK", role: .cancel) { showUploadSummary = false }
+            } message: {
+                Text(dropboxUploader.lastSummary?.alertMessage ?? "")
             }
         }
     }
@@ -113,8 +161,10 @@ public struct RecordingsView: View {
             try store.delete(item, activeRecordingPath: activeRecordingPath)
             items.removeAll { $0.id == item.id }
         } catch RecordingFileStoreError.fileInUse {
+            alertTitle = "Unable to delete"
             alertMessage = "This file is currently being recorded and cannot be deleted."
         } catch {
+            alertTitle = "Unable to delete"
             alertMessage = error.localizedDescription
             reload()
         }
@@ -160,4 +210,5 @@ private struct RecordingRowView: View {
 
 #Preview {
     RecordingsView()
+        .environment(DropboxRecordingUploader())
 }

@@ -12,6 +12,9 @@ let package = Package(
             targets: ["LabRecorderiOSFeature"]
         ),
     ],
+    dependencies: [
+        .package(url: "https://github.com/dropbox/SwiftyDropbox.git", from: "10.2.4"),
+    ],
     targets: [
         .binaryTarget(
             name: "lsl",
@@ -19,7 +22,10 @@ let package = Package(
         ),
         .target(
             name: "LabRecorderiOSFeature",
-            dependencies: ["lsl"]
+            dependencies: [
+                "lsl",
+                .product(name: "SwiftyDropbox", package: "SwiftyDropbox"),
+            ]
         ),
         .testTarget(
             name: "LabRecorderiOSFeatureTests",

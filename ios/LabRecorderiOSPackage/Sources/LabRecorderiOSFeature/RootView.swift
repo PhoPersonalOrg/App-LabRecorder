@@ -22,4 +22,5 @@ public struct RootView: View {
 
 #Preview {
     RootView()
+        .environment(DropboxRecordingUploader())
 }

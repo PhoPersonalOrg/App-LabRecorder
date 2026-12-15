@@ -1,0 +1,5 @@
+// Dropbox.xcconfig
+// Replace YOUR_APP_KEY with the App key from https://www.dropbox.com/developers/apps
+// App must use Full Dropbox permission (not App Folder) to write under /Databases/...
+
+DROPBOX_APP_KEY = 590973n13sbhq24
