@@ -7,6 +7,10 @@
             "path": "../../LSL_REPOS/LSL/liblsl"
         },
         {
+            // macOS checkout lives at ACTIVE_DEV/LSL/liblsl
+            "path": "../LSL/liblsl"
+        },
+        {
             "path": "../lab-recorder-python"
         },
         {

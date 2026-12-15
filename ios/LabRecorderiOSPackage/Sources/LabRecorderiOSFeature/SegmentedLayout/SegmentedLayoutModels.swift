@@ -2,10 +2,22 @@ import Foundation
 
 enum SegmentedLayoutTab: String, CaseIterable, Identifiable, Sendable {
     case streams = "Streams"
-    case studyBids = "Study & BIDS"
+    case studyBids = "Study"
     case telemetry = "Telemetry/Storage"
 
     var id: String { rawValue }
+
+    /// Tab label shown in the segmented control.
+    var title: String {
+        switch self {
+        case .streams:
+            return "Streams"
+        case .studyBids:
+            return LabRecorderFeatureFlags.bidsMetadata ? "Study & BIDS" : "Study"
+        case .telemetry:
+            return "Telemetry/Storage"
+        }
+    }
 }
 
 enum StreamSignalStyle: Sendable, Equatable {

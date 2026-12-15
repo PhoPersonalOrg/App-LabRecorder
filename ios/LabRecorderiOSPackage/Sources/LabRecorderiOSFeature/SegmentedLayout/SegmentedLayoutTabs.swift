@@ -92,7 +92,7 @@ struct SegmentedLayoutStudyBidsTab: View {
     var body: some View {
         // stitch-id: bids-metadata-and-storage
         VStack(alignment: .leading, spacing: LabRecorderDesignTokens.Spacing.md) {
-            Text("STUDY & STORAGE (BIDS)")
+            Text(LabRecorderFeatureFlags.bidsMetadata ? "STUDY & STORAGE (BIDS)" : "STUDY & STORAGE")
                 .font(LabRecorderDesignTokens.Typography.section)
                 .tracking(1.2)
                 .foregroundStyle(LabRecorderDesignTokens.Colors.secondaryText)
@@ -100,14 +100,18 @@ struct SegmentedLayoutStudyBidsTab: View {
 
             VStack(spacing: 0) {
                 studyRootRow
-                divider
-                bidsToggleRow
-                divider
-                metadataGrid
-                divider
-                runCounterRow
-                divider
-                rcsRow
+                if LabRecorderFeatureFlags.bidsMetadata {
+                    divider
+                    bidsToggleRow
+                    divider
+                    metadataGrid
+                    divider
+                    runCounterRow
+                }
+                if LabRecorderFeatureFlags.rcsRemote {
+                    divider
+                    rcsRow
+                }
             }
             .background(LabRecorderDesignTokens.Colors.card)
             .overlay(
@@ -125,9 +129,11 @@ struct SegmentedLayoutStudyBidsTab: View {
                     .font(LabRecorderDesignTokens.Typography.captionSemibold)
                     .foregroundStyle(LabRecorderDesignTokens.Colors.tagNeutralText)
                 Spacer()
-                Label("Browse Files...", systemImage: "folder")
-                    .font(LabRecorderDesignTokens.Typography.captionSemibold)
-                    .foregroundStyle(LabRecorderDesignTokens.Colors.accent)
+                if LabRecorderFeatureFlags.browseStudyRoot {
+                    Label("Browse Files...", systemImage: "folder")
+                        .font(LabRecorderDesignTokens.Typography.captionSemibold)
+                        .foregroundStyle(LabRecorderDesignTokens.Colors.accent)
+                }
             }
 
             HStack {
@@ -137,13 +143,15 @@ struct SegmentedLayoutStudyBidsTab: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Spacer(minLength: LabRecorderDesignTokens.Spacing.sm)
-                Text(model.freeSpaceLabel.uppercased())
-                    .font(LabRecorderDesignTokens.Typography.monoMicro)
-                    .foregroundStyle(LabRecorderDesignTokens.Colors.secondaryText)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(LabRecorderDesignTokens.Colors.tagIdleFill)
-                    .clipShape(RoundedRectangle(cornerRadius: LabRecorderDesignTokens.Radii.sm))
+                if LabRecorderFeatureFlags.freeSpaceLabel {
+                    Text(model.freeSpaceLabel.uppercased())
+                        .font(LabRecorderDesignTokens.Typography.monoMicro)
+                        .foregroundStyle(LabRecorderDesignTokens.Colors.secondaryText)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(LabRecorderDesignTokens.Colors.tagIdleFill)
+                        .clipShape(RoundedRectangle(cornerRadius: LabRecorderDesignTokens.Radii.sm))
+                }
             }
             .padding(.horizontal, LabRecorderDesignTokens.Spacing.md)
             .padding(.vertical, LabRecorderDesignTokens.Spacing.sm)
@@ -366,27 +374,31 @@ struct SegmentedLayoutTelemetryTab: View {
                             .overlay(Capsule().stroke(LabRecorderDesignTokens.Colors.standbyBorder, lineWidth: 1))
                             .clipShape(Capsule())
 
-                            Text(hud.loggedDuration)
-                                .font(LabRecorderDesignTokens.Typography.caption.monospaced())
-                                .foregroundStyle(LabRecorderDesignTokens.Colors.secondaryText)
+                            if LabRecorderFeatureFlags.loggedDuration {
+                                Text(hud.loggedDuration)
+                                    .font(LabRecorderDesignTokens.Typography.caption.monospaced())
+                                    .foregroundStyle(LabRecorderDesignTokens.Colors.secondaryText)
+                            }
                         }
                     }
 
                     Spacer()
 
-                    HStack(spacing: 6) {
-                        Text("RCS:")
-                            .font(LabRecorderDesignTokens.Typography.microSemibold)
-                            .foregroundStyle(LabRecorderDesignTokens.Colors.secondaryText)
-                        Text(hud.rcsPort)
-                            .font(LabRecorderDesignTokens.Typography.monoMicro)
-                            .foregroundStyle(LabRecorderDesignTokens.Colors.emerald)
+                    if LabRecorderFeatureFlags.rcsRemote {
+                        HStack(spacing: 6) {
+                            Text("RCS:")
+                                .font(LabRecorderDesignTokens.Typography.microSemibold)
+                                .foregroundStyle(LabRecorderDesignTokens.Colors.secondaryText)
+                            Text(hud.rcsPort)
+                                .font(LabRecorderDesignTokens.Typography.monoMicro)
+                                .foregroundStyle(LabRecorderDesignTokens.Colors.emerald)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(LabRecorderDesignTokens.Colors.border.opacity(0.6))
+                        .overlay(Capsule().stroke(LabRecorderDesignTokens.Colors.borderSubtle, lineWidth: 1))
+                        .clipShape(Capsule())
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(LabRecorderDesignTokens.Colors.border.opacity(0.6))
-                    .overlay(Capsule().stroke(LabRecorderDesignTokens.Colors.borderSubtle, lineWidth: 1))
-                    .clipShape(Capsule())
                 }
 
                 HStack(spacing: LabRecorderDesignTokens.Spacing.sm) {

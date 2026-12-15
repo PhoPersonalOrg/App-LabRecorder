@@ -61,9 +61,11 @@ struct SegmentedLayoutHeaderView: View {
 
             Spacer(minLength: 0)
 
-            HStack(spacing: 4) {
-                toolButton(systemName: "gearshape", accessibilityLabel: "Settings", action: onSettings)
-                toolButton(systemName: "questionmark.circle", accessibilityLabel: "Help", action: onHelp)
+            if LabRecorderFeatureFlags.settingsAndHelp {
+                HStack(spacing: 4) {
+                    toolButton(systemName: "gearshape", accessibilityLabel: "Settings", action: onSettings)
+                    toolButton(systemName: "questionmark.circle", accessibilityLabel: "Help", action: onHelp)
+                }
             }
         }
         .padding(.horizontal, LabRecorderDesignTokens.Spacing.lg)
@@ -97,28 +99,32 @@ struct SegmentedLayoutHUDView: View {
             HStack {
                 HStack(spacing: LabRecorderDesignTokens.Spacing.sm) {
                     statusPill
-                    Text(model.loggedDuration)
-                        .font(LabRecorderDesignTokens.Typography.monoMicro)
-                        .foregroundStyle(LabRecorderDesignTokens.Colors.secondaryText)
+                    if LabRecorderFeatureFlags.loggedDuration {
+                        Text(model.loggedDuration)
+                            .font(LabRecorderDesignTokens.Typography.monoMicro)
+                            .foregroundStyle(LabRecorderDesignTokens.Colors.secondaryText)
+                    }
                 }
 
                 Spacer(minLength: 0)
 
-                HStack(spacing: 6) {
-                    Text("RCS:")
-                        .font(LabRecorderDesignTokens.Typography.microSemibold)
-                        .foregroundStyle(LabRecorderDesignTokens.Colors.secondaryText)
-                    Text(model.rcsPort)
-                        .font(LabRecorderDesignTokens.Typography.monoMicro)
-                        .foregroundStyle(LabRecorderDesignTokens.Colors.emerald)
+                if LabRecorderFeatureFlags.rcsRemote {
+                    HStack(spacing: 6) {
+                        Text("RCS:")
+                            .font(LabRecorderDesignTokens.Typography.microSemibold)
+                            .foregroundStyle(LabRecorderDesignTokens.Colors.secondaryText)
+                        Text(model.rcsPort)
+                            .font(LabRecorderDesignTokens.Typography.monoMicro)
+                            .foregroundStyle(LabRecorderDesignTokens.Colors.emerald)
+                    }
+                    .padding(.horizontal, LabRecorderDesignTokens.Spacing.sm)
+                    .padding(.vertical, 2)
+                    .background(LabRecorderDesignTokens.Colors.border.opacity(0.6))
+                    .overlay(
+                        Capsule().stroke(LabRecorderDesignTokens.Colors.borderSubtle, lineWidth: 1)
+                    )
+                    .clipShape(Capsule())
                 }
-                .padding(.horizontal, LabRecorderDesignTokens.Spacing.sm)
-                .padding(.vertical, 2)
-                .background(LabRecorderDesignTokens.Colors.border.opacity(0.6))
-                .overlay(
-                    Capsule().stroke(LabRecorderDesignTokens.Colors.borderSubtle, lineWidth: 1)
-                )
-                .clipShape(Capsule())
             }
             .padding(.bottom, LabRecorderDesignTokens.Spacing.sm)
             .overlay(alignment: .bottom) {
@@ -204,7 +210,7 @@ struct SegmentedLayoutTabBar: View {
                         selection = tab
                     }
                 } label: {
-                    Text(tab.rawValue)
+                    Text(tab.title)
                         .font(LabRecorderDesignTokens.Typography.captionSemibold)
                         .foregroundStyle(
                             selection == tab
