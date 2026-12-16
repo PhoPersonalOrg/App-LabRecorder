@@ -25,6 +25,9 @@ let package = Package(
             dependencies: [
                 "lsl",
                 .product(name: "SwiftyDropbox", package: "SwiftyDropbox"),
+            ],
+            resources: [
+                .process("Resources"),
             ]
         ),
         .testTarget(

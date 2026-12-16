@@ -1,0 +1,10 @@
+---
+description: Do not build or run LabRecorder iOS on the simulator unless the user asks. They test on a real device.
+alwaysApply: true
+---
+
+# Device testing, not the simulator
+
+Do not build, install, or launch this app on the iOS Simulator unless the user explicitly asks for a simulator run.
+
+Leave the change ready for them to test on a physical device. A compile-only check is fine only when they ask for a build.

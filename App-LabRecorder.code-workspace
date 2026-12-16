@@ -78,7 +78,7 @@
                 {
                     "name": "$(device-mobile) iOS Dev",
                     "color": "#4ec9b0",
-                    "tooltip": "Build LabRecorder Dev (Debug) for iOS Simulator — macOS only; does not overwrite Release",
+                    "tooltip": "Build scheme Dev (Debug, LabRecorder Dev) for iOS Simulator — macOS only; does not overwrite Release",
                     "useVsCodeApi": false,
                     "terminalName": "LabRecorder iOS Dev",
                     "cwd": "${workspaceFolder}",
@@ -87,7 +87,7 @@
                 {
                     "name": "$(rocket) iOS Release",
                     "color": "#ed9600",
-                    "tooltip": "Build LabRecorderiOS (Release) for iOS Simulator — macOS only; stable side-by-side install",
+                    "tooltip": "Build scheme Release (stable LabRecorderiOS) for iOS Simulator — macOS only; side-by-side with Dev",
                     "useVsCodeApi": false,
                     "terminalName": "LabRecorder iOS Release",
                     "cwd": "${workspaceFolder}",

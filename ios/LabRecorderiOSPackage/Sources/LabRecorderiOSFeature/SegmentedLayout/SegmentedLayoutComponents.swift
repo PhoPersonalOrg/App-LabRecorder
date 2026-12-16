@@ -13,26 +13,12 @@ struct SegmentedLayoutHeaderView: View {
         // stitch-id: app-header-navigation
         HStack(alignment: .center, spacing: LabRecorderDesignTokens.Spacing.md) {
             HStack(spacing: 10) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: LabRecorderDesignTokens.Radii.md, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    LabRecorderDesignTokens.Colors.logoFrom,
-                                    LabRecorderDesignTokens.Colors.logoMid,
-                                    LabRecorderDesignTokens.Colors.logoTo,
-                                ],
-                                startPoint: .bottomLeading,
-                                endPoint: .topTrailing
-                            )
-                        )
-                        .frame(width: 32, height: 32)
-                        .shadow(color: LabRecorderDesignTokens.Colors.logoMid.opacity(0.35), radius: 8, y: 2)
-
-                    Image(systemName: "waveform.path.ecg")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(.white)
-                }
+                Image(usesDevAppIcon ? "AppIconDev" : "AppIcon", bundle: .module)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .frame(width: 32, height: 32)
+                    .accessibilityLabel(usesDevAppIcon ? "LabRecorder Dev" : "LabRecorder")
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
@@ -70,6 +56,11 @@ struct SegmentedLayoutHeaderView: View {
         }
         .padding(.horizontal, LabRecorderDesignTokens.Spacing.lg)
         .padding(.vertical, LabRecorderDesignTokens.Spacing.sm)
+    }
+
+    /// Debug installs use the `.dev` bundle id from Debug.xcconfig, which is also the build that ships AppIconDev.
+    private var usesDevAppIcon: Bool {
+        Bundle.main.bundleIdentifier?.hasSuffix(".dev") == true
     }
 
     private func toolButton(systemName: String, accessibilityLabel: String, action: (() -> Void)?) -> some View {
