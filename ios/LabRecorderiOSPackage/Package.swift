@@ -27,7 +27,7 @@ let package = Package(
                 .product(name: "SwiftyDropbox", package: "SwiftyDropbox"),
             ],
             resources: [
-                .process("Resources"),
+                .copy("Resources"),
             ]
         ),
         .testTarget(

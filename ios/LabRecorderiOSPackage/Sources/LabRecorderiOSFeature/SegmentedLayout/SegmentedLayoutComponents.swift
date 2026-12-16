@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // MARK: - Header
 
@@ -13,17 +14,12 @@ struct SegmentedLayoutHeaderView: View {
         // stitch-id: app-header-navigation
         HStack(alignment: .center, spacing: LabRecorderDesignTokens.Spacing.md) {
             HStack(spacing: 10) {
-                Image(usesDevAppIcon ? "AppIconDev" : "AppIcon", bundle: .module)
-                    .renderingMode(.original)
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-                    .frame(width: 32, height: 32)
+                headerMark
                     .accessibilityLabel(usesDevAppIcon ? "LabRecorder Dev" : "LabRecorder")
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
-                        Text(title)
+                        Text(usesDevAppIcon ? "Lab Recorder (dev)" : title)
                             .font(LabRecorderDesignTokens.Typography.title)
                             .foregroundStyle(LabRecorderDesignTokens.Colors.primaryText)
 
@@ -62,6 +58,28 @@ struct SegmentedLayoutHeaderView: View {
     /// Debug installs use the `.dev` bundle id from Debug.xcconfig, which is also the build that ships AppIconDev.
     private var usesDevAppIcon: Bool {
         Bundle.main.bundleIdentifier?.hasSuffix(".dev") == true
+    }
+
+    /// `Image(_:bundle:)` ignores a resource named `AppIcon`, so the header art lives under HeaderMark.
+    private var headerMark: some View {
+        let name = usesDevAppIcon ? "HeaderMarkDev" : "HeaderMark"
+        let image = UIImage(named: name, in: .module, compatibleWith: nil)
+            ?? headerMarkURL(name).flatMap { UIImage(contentsOfFile: $0.path) }
+        return Group {
+            if let image {
+                Image(uiImage: image)
+                    .renderingMode(.original)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+            }
+        }
+        .frame(width: 32, height: 32)
+    }
+
+    private func headerMarkURL(_ name: String) -> URL? {
+        Bundle.module.url(forResource: name, withExtension: "png", subdirectory: "Resources")
+            ?? Bundle.module.url(forResource: name, withExtension: "png")
     }
 
     private func toolButton(systemName: String, accessibilityLabel: String, action: (() -> Void)?) -> some View {
