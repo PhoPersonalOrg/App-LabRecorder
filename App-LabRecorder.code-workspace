@@ -7,6 +7,10 @@
             "path": "../../LSL_REPOS/LSL/liblsl"
         },
         {
+            // macOS checkout lives at ACTIVE_DEV/LSL/liblsl
+            "path": "../LSL/liblsl"
+        },
+        {
             "path": "../lab-recorder-python"
         },
         {
@@ -14,6 +18,9 @@
         }
     ],
 	"settings": {
+		// Prevent MS Python from auto-running `pixi shell` on every new terminal.
+		// A stale Pixi env under ../../emotiv-lsl was being auto-selected for this workspace.
+		"python.terminal.activateEnvironment": false,
 
 		"workbench.colorCustomizations": {
                   "editor.lineHighlightBackground": "#ffd1e650", // light pink, semi-transparent
@@ -58,6 +65,33 @@
                         "powershell -NoProfile -ExecutionPolicy Bypass -File \"${workspaceFolder}/scripts/windows/make-single-file-exe.ps1\" -AppExe \"${workspaceFolder}/out/build/win-vs-release-single/Release/LabRecorder.exe\" -OutDir \"${workspaceFolder}/out/build/win-vs-release-single/Release\" -OutputExe \"${workspaceFolder}/out/build/win-vs-release-single/Release/LabRecorder-single.exe\" -SevenZipDir \"${sevenZipDir}\"",
                         "explorer \"${workspaceFolder}/out/build/win-vs-release-single/Release\""
                     ]
+                },
+                {
+                    "name": "$(file-directory) Open Xcode",
+                    "color": "#79b8ff",
+                    "tooltip": "Open LabRecorderiOS.xcworkspace in Xcode — macOS only",
+                    "useVsCodeApi": false,
+                    "terminalName": "LabRecorder Xcode",
+                    "cwd": "${workspaceFolder}",
+                    "command": "open \"${workspaceFolder}/ios/LabRecorderiOS.xcworkspace\""
+                },
+                {
+                    "name": "$(device-mobile) iOS Dev",
+                    "color": "#4ec9b0",
+                    "tooltip": "Build scheme Dev (Debug, LabRecorder Dev) for iOS Simulator — macOS only; does not overwrite Release",
+                    "useVsCodeApi": false,
+                    "terminalName": "LabRecorder iOS Dev",
+                    "cwd": "${workspaceFolder}",
+                    "command": "bash \"${workspaceFolder}/scripts/ios/build-dev.sh\""
+                },
+                {
+                    "name": "$(rocket) iOS Release",
+                    "color": "#ed9600",
+                    "tooltip": "Build scheme Release (stable LabRecorderiOS) for iOS Simulator — macOS only; side-by-side with Dev",
+                    "useVsCodeApi": false,
+                    "terminalName": "LabRecorder iOS Release",
+                    "cwd": "${workspaceFolder}",
+                    "command": "bash \"${workspaceFolder}/scripts/ios/build-release.sh\""
                 }
             ],
             "defaultColor": "white",
