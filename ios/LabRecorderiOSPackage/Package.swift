@@ -27,7 +27,9 @@ let package = Package(
                 .product(name: "SwiftyDropbox", package: "SwiftyDropbox"),
             ],
             resources: [
-                .copy("Resources"),
+                // A subdirectory named Resources makes codesign reject the bundle.
+                .process("Resources/HeaderMark.png"),
+                .process("Resources/HeaderMarkDev.png"),
             ]
         ),
         .testTarget(

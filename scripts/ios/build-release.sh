@@ -10,10 +10,10 @@ fi
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DESTINATION="${IOS_SIM_DESTINATION:-platform=iOS Simulator,id=E884CA5F-6395-47DE-9E0D-FEC64F87C57D}"
 
-echo "Building LabRecorderiOS (scheme Release)…"
+echo "Building LabRecorderiOS (scheme LabRecorderiOS, Release)…"
 xcodebuild \
   -workspace "$ROOT/ios/LabRecorderiOS.xcworkspace" \
-  -scheme Release \
+  -scheme LabRecorderiOS \
   -configuration Release \
   -destination "$DESTINATION" \
   build

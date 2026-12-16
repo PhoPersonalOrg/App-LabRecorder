@@ -78,8 +78,7 @@ struct SegmentedLayoutHeaderView: View {
     }
 
     private func headerMarkURL(_ name: String) -> URL? {
-        Bundle.module.url(forResource: name, withExtension: "png", subdirectory: "Resources")
-            ?? Bundle.module.url(forResource: name, withExtension: "png")
+        Bundle.module.url(forResource: name, withExtension: "png")
     }
 
     private func toolButton(systemName: String, accessibilityLabel: String, action: (() -> Void)?) -> some View {
