@@ -270,3 +270,111 @@ import Testing
     #expect(item.name == url.lastPathComponent)
     #expect(item.sizeBytes == Int64(payload.count))
 }
+
+@Test func xdfStreamFooterXMLMatchesDesktopShape() {
+    var snapshot = XDFStreamFooterSnapshot()
+    snapshot.observe(timestamps: [])
+    #expect(snapshot == XDFStreamFooterSnapshot())
+
+    snapshot.observe(timestamps: [1.5, 0, 2.25])
+    snapshot.observe(timestamps: [3])
+    #expect(snapshot.firstTimestamp == 1.5)
+    #expect(snapshot.lastTimestamp == 3)
+    #expect(snapshot.sampleCount == 4)
+    #expect(
+        xdfStreamFooterXML(snapshot)
+            == "<?xml version=\"1.0\"?><info><first_timestamp>1.5</first_timestamp><last_timestamp>3</last_timestamp><sample_count>4</sample_count><clock_offsets></clock_offsets></info>"
+    )
+}
+
+@Test func recoveryCheckpointPublishesFinalizedCopy() throws {
+    let fixture = try RecoveryCheckpointFixture()
+    defer { fixture.cleanup() }
+
+    let published = XDFRecoveryCheckpoint.publish(
+        liveFileURL: fixture.liveURL,
+        footers: [1: XDFStreamFooterSnapshot(firstTimestamp: 1.5, lastTimestamp: 2.25, sampleCount: 2)]
+    )
+    #expect(published)
+
+    let live = try Data(contentsOf: fixture.liveURL)
+    let recovery = try Data(contentsOf: fixture.recoveryURL)
+    #expect(live.starts(with: Data("XDF:".utf8)))
+    #expect(recovery.starts(with: live))
+    #expect(live.range(of: Data("<sample_count>".utf8)) == nil)
+    #expect(recovery.range(of: Data("<sample_count>2</sample_count>".utf8)) != nil)
+    #expect(recovery.range(of: Data("RecoveryProbe".utf8)) != nil)
+
+    let partials = try FileManager.default.contentsOfDirectory(
+        at: fixture.recoveryURL.deletingLastPathComponent(),
+        includingPropertiesForKeys: nil
+    ).filter { $0.lastPathComponent.hasSuffix(".partial") }
+    #expect(partials.isEmpty)
+}
+
+@Test func recoveryCheckpointFailureLeavesLiveFile() throws {
+    let fixture = try RecoveryCheckpointFixture()
+    defer { fixture.cleanup() }
+    let before = try Data(contentsOf: fixture.liveURL)
+    try Data("not-a-directory".utf8).write(to: fixture.liveURL.deletingLastPathComponent().appendingPathComponent("Recovery"))
+
+    let published = XDFRecoveryCheckpoint.publish(
+        liveFileURL: fixture.liveURL,
+        footers: [1: XDFStreamFooterSnapshot(sampleCount: 2)]
+    )
+
+    #expect(!published)
+    #expect(try Data(contentsOf: fixture.liveURL) == before)
+}
+
+@Test func recoveryCheckpointRemovalLeavesLiveFile() throws {
+    let fixture = try RecoveryCheckpointFixture()
+    defer { fixture.cleanup() }
+    #expect(
+        XDFRecoveryCheckpoint.publish(
+            liveFileURL: fixture.liveURL,
+            footers: [1: XDFStreamFooterSnapshot(firstTimestamp: 1, lastTimestamp: 2, sampleCount: 2)]
+        )
+    )
+
+    XDFRecoveryCheckpoint.removePublishedCopy(forLiveFile: fixture.liveURL)
+
+    #expect(!FileManager.default.fileExists(atPath: fixture.recoveryURL.path))
+    #expect(FileManager.default.fileExists(atPath: fixture.liveURL.path))
+    #expect(try Data(contentsOf: fixture.liveURL).starts(with: Data("XDF:".utf8)))
+}
+
+private struct RecoveryCheckpointFixture {
+    let directory: URL
+    let liveURL: URL
+    let writer: XDFWriter
+
+    var recoveryURL: URL {
+        XDFRecoveryCheckpoint.publishedURL(forLiveFile: liveURL)
+    }
+
+    init() throws {
+        directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("lr_recovery_\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        liveURL = directory.appendingPathComponent("run.xdf")
+        let opened = try XDFWriter(fileURL: liveURL)
+        opened.writeStreamHeader(
+            streamId: 1,
+            content: "<?xml version=\"1.0\"?><info><name>RecoveryProbe</name></info>"
+        )
+        try opened.writeDataChunk(
+            streamId: 1,
+            timestamps: [1.5, 2.25],
+            samples: [Float(0.1), Float(0.2)],
+            nChannels: 1
+        )
+        try opened.synchronize()
+        writer = opened
+    }
+
+    func cleanup() {
+        try? writer.close()
+        try? FileManager.default.removeItem(at: directory)
+    }
+}

@@ -34,6 +34,13 @@ public final class XDFWriter: @unchecked Sendable {
         try self.init(fileURL: URL(fileURLWithPath: filePath))
     }
 
+    /// Opens an existing XDF for appending. Does not write magic or a file header.
+    init(appendingTo fileURL: URL) throws {
+        let handle = try FileHandle(forWritingTo: fileURL)
+        self.fileHandle = handle
+        try handle.seekToEnd()
+    }
+
     private func writeMagicAndFileHeader() throws {
         lock.lock()
         defer { lock.unlock() }
@@ -254,6 +261,13 @@ public final class XDFWriter: @unchecked Sendable {
         defer { lock.unlock() }
         writeChunkHeader(tag: .samples, contentLength: content.count, streamId: streamId)
         fileHandle.write(content)
+    }
+
+    /// Flushes written bytes to durable storage. Call at a chunk boundary.
+    func synchronize() throws {
+        lock.lock()
+        defer { lock.unlock() }
+        try fileHandle.synchronize()
     }
 
     public func close() throws {

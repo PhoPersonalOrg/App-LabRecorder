@@ -87,6 +87,7 @@ struct SegmentedLayoutStreamsTab: View {
 struct SegmentedLayoutStudyBidsTab: View {
     @Binding var model: SegmentedStudyBidsModel
     @Binding var tryAutoUpload: Bool
+    @Binding var recoveryCheckpointing: Bool
 
     private let modalities = ["eeg", "ieeg", "meg", "motion"]
 
@@ -103,6 +104,8 @@ struct SegmentedLayoutStudyBidsTab: View {
                 studyRootRow
                 divider
                 autoUploadRow
+                divider
+                recoveryCheckpointRow
                 if LabRecorderFeatureFlags.bidsMetadata {
                     divider
                     bidsToggleRow
@@ -141,6 +144,26 @@ struct SegmentedLayoutStudyBidsTab: View {
                 .tint(LabRecorderDesignTokens.Colors.green)
                 .accessibilityIdentifier("tryAutoUpload")
                 .accessibilityLabel("Try auto-upload to Dropbox")
+        }
+        .padding(LabRecorderDesignTokens.Spacing.md)
+    }
+
+    private var recoveryCheckpointRow: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Enable recovery .xdf checkpointing")
+                    .font(LabRecorderDesignTokens.Typography.captionSemibold)
+                    .foregroundStyle(LabRecorderDesignTokens.Colors.nearWhite)
+                Text("While recording, save a closed copy about once a minute in a Recovery folder. Removed after a normal stop.")
+                    .font(LabRecorderDesignTokens.Typography.caption)
+                    .foregroundStyle(LabRecorderDesignTokens.Colors.secondaryText)
+            }
+            Spacer(minLength: LabRecorderDesignTokens.Spacing.sm)
+            Toggle("", isOn: $recoveryCheckpointing)
+                .labelsHidden()
+                .tint(LabRecorderDesignTokens.Colors.green)
+                .accessibilityIdentifier("recoveryCheckpointing")
+                .accessibilityLabel("Enable recovery .xdf checkpointing")
         }
         .padding(LabRecorderDesignTokens.Spacing.md)
     }
@@ -504,8 +527,13 @@ struct SegmentedLayoutTelemetryTab: View {
 #Preview("Study BIDS Tab") {
     @Previewable @State var model = SegmentedLayoutSampleData.preview.studyBids
     @Previewable @State var tryAutoUpload = false
+    @Previewable @State var recoveryCheckpointing = false
     ScrollView {
-        SegmentedLayoutStudyBidsTab(model: $model, tryAutoUpload: $tryAutoUpload)
+        SegmentedLayoutStudyBidsTab(
+            model: $model,
+            tryAutoUpload: $tryAutoUpload,
+            recoveryCheckpointing: $recoveryCheckpointing
+        )
             .padding()
     }
     .background(LabRecorderDesignTokens.Colors.background)

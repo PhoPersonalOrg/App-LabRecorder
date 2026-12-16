@@ -6,6 +6,8 @@ public struct SegmentedLayoutScreen: View {
     @Binding private var activeRecordingPath: String
     @Environment(DropboxRecordingUploader.self) private var dropboxUploader
     @AppStorage("labRecorder.tryAutoUpload") private var tryAutoUpload = false
+    @AppStorage("labRecorder.recoveryCheckpointing") private var recoveryCheckpointing = false
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var model: SegmentedLayoutModel
     @State private var selectedTab: SegmentedLayoutTab = .streams
@@ -63,6 +65,10 @@ public struct SegmentedLayoutScreen: View {
             }
             refreshHUDDerivedFields()
         }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .background else { return }
+            recordingEngine?.checkpointIfEnabled()
+        }
         .task(id: model.isRecording) {
             guard model.isRecording else { return }
             while model.isRecording {
@@ -114,7 +120,8 @@ public struct SegmentedLayoutScreen: View {
         case .studyBids:
             SegmentedLayoutStudyBidsTab(
                 model: $model.studyBids,
-                tryAutoUpload: $tryAutoUpload
+                tryAutoUpload: $tryAutoUpload,
+                recoveryCheckpointing: $recoveryCheckpointing
             )
         case .telemetry:
             SegmentedLayoutTelemetryTab(
@@ -246,7 +253,11 @@ public struct SegmentedLayoutScreen: View {
         let path = nextRecordingPath(reserved: reservedPath)
         let parent = (path as NSString).deletingLastPathComponent
         try? FileManager.default.createDirectory(atPath: parent, withIntermediateDirectories: true)
-        let engine = RecordingEngine(filePath: path, streamInfos: streamInfos)
+        let engine = RecordingEngine(
+            filePath: path,
+            streamInfos: streamInfos,
+            recoveryCheckpointing: recoveryCheckpointing
+        )
         recordingEngine = engine
         activeStreamInfos = streamInfos
         recordingPath = path
