@@ -9,3 +9,7 @@ PRODUCT_BUNDLE_IDENTIFIER = com.PhoHale.labrecorderios.dev
 PRODUCT_DISPLAY_NAME = LabRecorder Dev
 INFOPLIST_KEY_CFBundleDisplayName = LabRecorder Dev
 ASSETCATALOG_COMPILER_APPICON_NAME = AppIconDev
+
+// Dropbox callback is db-$(DROPBOX_APP_KEY). Must differ from Release or iOS
+// opens whichever install claimed that scheme (Dev was winning).
+DROPBOX_APP_KEY = dv0udsxo658l5pe

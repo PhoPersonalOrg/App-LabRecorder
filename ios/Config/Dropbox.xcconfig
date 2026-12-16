@@ -1,5 +1,9 @@
 // Dropbox.xcconfig
 // Replace YOUR_APP_KEY with the App key from https://www.dropbox.com/developers/apps
 // App must use Full Dropbox permission (not App Folder) to write under /Databases/...
+//
+// This shared value is the Release app key (fallback). Debug.xcconfig and
+// Release.xcconfig each set DROPBOX_APP_KEY. They must stay different: both
+// installs register db-$(DROPBOX_APP_KEY), and iOS can only open one of them.
 
 DROPBOX_APP_KEY = 590973n13sbhq24

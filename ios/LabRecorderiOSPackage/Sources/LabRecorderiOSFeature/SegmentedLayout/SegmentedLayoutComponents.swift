@@ -402,9 +402,14 @@ struct SegmentedLayoutStreamRow: View {
 struct SegmentedLayoutBottomBar: View {
     let isRecording: Bool
     let isLocked: Bool
+    var isTransitioning: Bool = false
     var onLock: () -> Void
     var onPrimary: () -> Void
-    var onStop: () -> Void
+    var onSplit: () -> Void
+
+    private var canSplit: Bool {
+        isRecording && !isLocked && !isTransitioning
+    }
 
     var body: some View {
         // stitch-id: floating-action-trigger
@@ -427,9 +432,16 @@ struct SegmentedLayoutBottomBar: View {
 
                 Button(action: onPrimary) {
                     HStack(spacing: LabRecorderDesignTokens.Spacing.sm) {
-                        Circle()
-                            .fill(isRecording ? Color.white : Color.black)
-                            .frame(width: 12, height: 12)
+                        Group {
+                            if isRecording {
+                                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                    .fill(Color.white)
+                            } else {
+                                Circle()
+                                    .fill(Color.black)
+                            }
+                        }
+                        .frame(width: 12, height: 12)
                         Text(isRecording ? "STOP RECORDING" : "START RECORDING")
                             .font(LabRecorderDesignTokens.Typography.recordLabel)
                             .tracking(0.6)
@@ -455,14 +467,18 @@ struct SegmentedLayoutBottomBar: View {
                     )
                 }
                 .buttonStyle(.plain)
-                .disabled(isLocked)
+                .disabled(isLocked || isTransitioning)
                 .accessibilityIdentifier("startRecording")
                 .accessibilityLabel(isRecording ? "Stop recording" : "Start recording")
 
-                Button(action: onStop) {
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
-                        .fill(isRecording ? LabRecorderDesignTokens.Colors.red.opacity(0.85) : LabRecorderDesignTokens.Colors.idleText)
-                        .frame(width: 16, height: 16)
+                Button(action: onSplit) {
+                    Image(systemName: "rectangle.split.2x1")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(
+                            canSplit
+                                ? LabRecorderDesignTokens.Colors.orange
+                                : LabRecorderDesignTokens.Colors.idleText
+                        )
                         .frame(width: 48, height: 48)
                         .background(LabRecorderDesignTokens.Colors.card)
                         .overlay(
@@ -472,9 +488,9 @@ struct SegmentedLayoutBottomBar: View {
                         .clipShape(RoundedRectangle(cornerRadius: LabRecorderDesignTokens.Radii.xl, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .disabled(!isRecording || isLocked)
-                .accessibilityIdentifier("stopRecording")
-                .accessibilityLabel("Stop acquisition")
+                .disabled(!canSplit)
+                .accessibilityIdentifier("splitRecording")
+                .accessibilityLabel("Split recording")
             }
         }
         .padding(LabRecorderDesignTokens.Spacing.lg)
@@ -508,7 +524,18 @@ struct SegmentedLayoutBottomBar: View {
         isLocked: false,
         onLock: {},
         onPrimary: {},
-        onStop: {}
+        onSplit: {}
+    )
+    .background(LabRecorderDesignTokens.Colors.background)
+}
+
+#Preview("Bottom Bar Recording") {
+    SegmentedLayoutBottomBar(
+        isRecording: true,
+        isLocked: false,
+        onLock: {},
+        onPrimary: {},
+        onSplit: {}
     )
     .background(LabRecorderDesignTokens.Colors.background)
 }

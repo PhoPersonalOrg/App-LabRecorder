@@ -13,8 +13,10 @@ public struct SegmentedLayoutScreen: View {
     @State private var studyRoot: String = ""
     @State private var pathTemplate: String = "LabRecorder_%datetime_eeg.xdf"
     @State private var recordingEngine: RecordingEngine?
+    @State private var activeStreamInfos: [LSLStreamInfo] = []
     @State private var recordingPath: String = ""
     @State private var recordingStartTime: Date?
+    @State private var isTransitioning = false
     @State private var recordingElapsedSeconds: Int = 0
     @State private var recordingFileSizeKB: Int64 = 0
     public init(activeRecordingPath: Binding<String> = .constant("")) {
@@ -46,9 +48,10 @@ public struct SegmentedLayoutScreen: View {
             SegmentedLayoutBottomBar(
                 isRecording: model.isRecording,
                 isLocked: model.isLocked,
+                isTransitioning: isTransitioning,
                 onLock: { model.isLocked.toggle() },
                 onPrimary: { toggleRecording() },
-                onStop: { stopRecording() }
+                onSplit: { splitRecording() }
             )
         }
         .preferredColorScheme(.dark)
@@ -168,91 +171,147 @@ public struct SegmentedLayoutScreen: View {
     }
 
     private func startRecording() {
-        guard !model.isLocked else { return }
+        guard !model.isLocked, !isTransitioning else { return }
         let selected = model.streams.filter(\.isSelected)
         guard !selected.isEmpty else { return }
 
-        // Live recording requires refreshed LSL stream infos.
+        isTransitioning = true
         Task {
             let resolver = LSLResolver()
             let infos = await resolver.resolveStreams(waitTime: 1.5)
             let selectedNames = Set(selected.map(\.name))
             let matched = infos.filter { selectedNames.contains($0.name) }
-            guard !matched.isEmpty else {
-                await MainActor.run {
-                    // Preview / design mode: toggle visual recording state with sample data.
-                    model.isRecording = true
-                    model.hud.isStandby = false
-                    model.hud.statusTitle = "RECORDING • LIVE"
-                    recordingStartTime = Date()
-                    recordingElapsedSeconds = 0
-                    refreshHUDDerivedFields()
-                }
-                return
-            }
-
-            await MainActor.run {
-                let path = resolvedPath
-                let parent = (path as NSString).deletingLastPathComponent
-                try? FileManager.default.createDirectory(atPath: parent, withIntermediateDirectories: true)
-                let engine = RecordingEngine(filePath: path, streamInfos: matched)
-                recordingEngine = engine
-                recordingPath = path
-                activeRecordingPath = path
-                recordingStartTime = Date()
-                recordingElapsedSeconds = 0
-                recordingFileSizeKB = 0
+            if matched.isEmpty {
+                // Preview / design mode: toggle visual recording state with sample data.
                 model.isRecording = true
                 model.hud.isStandby = false
                 model.hud.statusTitle = "RECORDING • LIVE"
-                model.outputFilename = (path as NSString).lastPathComponent
+                recordingStartTime = Date()
+                recordingElapsedSeconds = 0
                 refreshHUDDerivedFields()
-                Task { try? await engine.start() }
+                isTransitioning = false
+                return
             }
+            await continueRecording(streamInfos: matched, reservedPath: "")
+            isTransitioning = false
         }
     }
 
     private func stopRecording() {
-        guard !model.isLocked else { return }
+        guard !model.isLocked, !isTransitioning else { return }
         guard let engine = recordingEngine else {
-            model.isRecording = false
-            model.hud.isStandby = true
-            model.hud.statusTitle = "STANDBY • READY"
-            recordingStartTime = nil
-            activeRecordingPath = ""
-            refreshHUDDerivedFields()
+            activeStreamInfos = []
+            enterStandby()
             return
         }
+        isTransitioning = true
         let finishedPath = recordingPath
         let shouldAutoUpload = tryAutoUpload
         Task {
             await engine.stop()
-            await MainActor.run {
-                recordingEngine = nil
-                recordingPath = ""
-                activeRecordingPath = ""
-                recordingStartTime = nil
-                model.isRecording = false
-                model.hud.isStandby = true
-                model.hud.statusTitle = "STANDBY • READY"
-                refreshHUDDerivedFields()
-                if shouldAutoUpload, !finishedPath.isEmpty {
-                    dropboxUploader.tryAutoUpload(fileURL: URL(fileURLWithPath: finishedPath))
-                }
-            }
+            recordingEngine = nil
+            activeStreamInfos = []
+            enterStandby()
+            isTransitioning = false
+            uploadFinishedRecording(at: finishedPath, enabled: shouldAutoUpload)
         }
     }
 
-    private var resolvedPath: String {
+    private func splitRecording() {
+        guard model.isRecording, !model.isLocked, !isTransitioning else { return }
+        isTransitioning = true
+        model.hud.statusTitle = "SPLITTING"
+        let engine = recordingEngine
+        let finishedPath = recordingPath
+        let infos = activeStreamInfos
+        let shouldAutoUpload = tryAutoUpload
+        Task {
+            if let engine {
+                await engine.stop()
+            }
+            recordingEngine = nil
+            uploadFinishedRecording(at: finishedPath, enabled: shouldAutoUpload)
+            if infos.isEmpty {
+                applySplitWithoutEngine(reservedPath: finishedPath)
+                isTransitioning = false
+                return
+            }
+            await continueRecording(streamInfos: infos, reservedPath: finishedPath)
+            isTransitioning = false
+        }
+    }
+
+    /// Opens the next file with the streams already in use. On start failure, returns to standby.
+    private func continueRecording(streamInfos: [LSLStreamInfo], reservedPath: String) async {
+        let path = nextRecordingPath(reserved: reservedPath)
+        let parent = (path as NSString).deletingLastPathComponent
+        try? FileManager.default.createDirectory(atPath: parent, withIntermediateDirectories: true)
+        let engine = RecordingEngine(filePath: path, streamInfos: streamInfos)
+        recordingEngine = engine
+        activeStreamInfos = streamInfos
+        recordingPath = path
+        activeRecordingPath = path
+        recordingStartTime = Date()
+        recordingElapsedSeconds = 0
+        recordingFileSizeKB = 0
+        model.isRecording = true
+        model.hud.isStandby = false
+        model.hud.statusTitle = "RECORDING • LIVE"
+        model.outputFilename = (path as NSString).lastPathComponent
+        refreshHUDDerivedFields()
+        do {
+            try await engine.start()
+        } catch {
+            await engine.stop()
+            guard recordingEngine === engine else { return }
+            recordingEngine = nil
+            activeStreamInfos = []
+            enterStandby()
+        }
+    }
+
+    private func applySplitWithoutEngine(reservedPath: String) {
+        let path = nextRecordingPath(reserved: reservedPath)
+        recordingPath = path
+        activeRecordingPath = path
+        recordingStartTime = Date()
+        recordingElapsedSeconds = 0
+        recordingFileSizeKB = 0
+        model.isRecording = true
+        model.hud.isStandby = false
+        model.hud.statusTitle = "RECORDING • LIVE"
+        model.outputFilename = (path as NSString).lastPathComponent
+        refreshHUDDerivedFields()
+    }
+
+    private func enterStandby() {
+        recordingPath = ""
+        activeRecordingPath = ""
+        recordingStartTime = nil
+        model.isRecording = false
+        model.hud.isStandby = true
+        model.hud.statusTitle = "STANDBY • READY"
+        refreshHUDDerivedFields()
+    }
+
+    private func uploadFinishedRecording(at path: String, enabled: Bool) {
+        guard enabled, !path.isEmpty else { return }
+        dropboxUploader.tryAutoUpload(fileURL: URL(fileURLWithPath: path))
+    }
+
+    private func nextRecordingPath(reserved: String) -> String {
         let root = studyRoot.isEmpty
             ? (FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?.path ?? "")
             : studyRoot
-        let replaced = pathTemplate
-            .replacingOccurrences(of: "%datetime", with: iso8601FilenameSafe())
-            .replacingOccurrences(of: "%date", with: dateToken())
-            .replacingOccurrences(of: "%time", with: timeToken())
-            .replacingOccurrences(of: "%hostname", with: hostnameToken())
-        return (root as NSString).appendingPathComponent(replaced)
+        let preferred = RecordingFileName.resolvedPath(
+            studyRoot: root,
+            template: pathTemplate,
+            at: Date(),
+            hostName: ProcessInfo.processInfo.hostName
+        )
+        return RecordingFileName.uniquePath(preferred: preferred, reserved: reserved) { path in
+            FileManager.default.fileExists(atPath: path)
+        }
     }
 
     private func refreshHUDDerivedFields() {
@@ -271,35 +330,6 @@ public struct SegmentedLayoutScreen: View {
         let parts = path.split(separator: "/").suffix(2)
         guard !parts.isEmpty else { return path }
         return ".../" + parts.joined(separator: "/")
-    }
-
-    private func iso8601FilenameSafe() -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        return formatter.string(from: Date()).replacingOccurrences(of: ":", with: "-")
-    }
-
-    private func dateToken() -> String {
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd"
-        f.timeZone = TimeZone(identifier: "UTC")
-        return f.string(from: Date())
-    }
-
-    private func timeToken() -> String {
-        let f = DateFormatter()
-        f.dateFormat = "HH-mm-ss"
-        f.timeZone = TimeZone(identifier: "UTC")
-        return f.string(from: Date())
-    }
-
-    private func hostnameToken() -> String {
-        let invalid = CharacterSet(charactersIn: "<>:\"/\\|?* \n\r")
-        return ProcessInfo.processInfo.hostName
-            .unicodeScalars
-            .map { invalid.contains($0) ? "_" : String($0) }
-            .joined()
     }
 }
 

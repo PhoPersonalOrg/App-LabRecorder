@@ -72,6 +72,22 @@ public final class DropboxRecordingUploader {
 
     private static var didSetup = false
     private static let placeholderAppKey = "YOUR_APP_KEY"
+    /// Last Dropbox app key this install used for OAuth. Separate from the keychain token.
+    private static let recordedAppKeyDefaultsKey = "DropboxAppKeyUsedForAuth"
+
+    /// Drops a stored client when it was minted for a different Dropbox app.
+    /// No recorded key plus an existing client is the Dev install that signed in
+    /// while both builds still shared the Release app key.
+    nonisolated static func shouldUnlinkStoredDropboxClient(
+        recordedAppKey: String?,
+        currentAppKey: String,
+        hasAuthorizedClient: Bool
+    ) -> Bool {
+        if let recordedAppKey {
+            return recordedAppKey != currentAppKey
+        }
+        return hasAuthorizedClient
+    }
 
     /// App key from Info.plist (`Dropbox.xcconfig` → `DROPBOX_APP_KEY`).
     public static var configuredAppKey: String? {
@@ -85,7 +101,16 @@ public final class DropboxRecordingUploader {
     public static func setupFromInfoPlist() {
         guard !didSetup else { return }
         guard let key = configuredAppKey else { return }
+        let recorded = UserDefaults.standard.string(forKey: recordedAppKeyDefaultsKey)
         DropboxClientsManager.setupWithAppKey(key)
+        if shouldUnlinkStoredDropboxClient(
+            recordedAppKey: recorded,
+            currentAppKey: key,
+            hasAuthorizedClient: DropboxClientsManager.authorizedClient != nil
+        ) {
+            DropboxClientsManager.unlinkClients()
+        }
+        UserDefaults.standard.set(key, forKey: recordedAppKeyDefaultsKey)
         didSetup = true
     }
 

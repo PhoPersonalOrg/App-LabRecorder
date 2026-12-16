@@ -1,0 +1,15 @@
+{
+  "originHash" : "0cbf0443b08412f698786c51b4bba700ebb1495f50bff71ed5b618251391dd23",
+  "pins" : [
+    {
+      "identity" : "swiftydropbox",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/dropbox/SwiftyDropbox.git",
+      "state" : {
+        "revision" : "e315e0b14edb83f022134aef389deb4e8bee6bbf",
+        "version" : "10.2.4"
+      }
+    }
+  ],
+  "version" : 3
+}

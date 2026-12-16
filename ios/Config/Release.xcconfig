@@ -6,3 +6,7 @@
 
 // Release keeps Shared identity (com.PhoHale.labrecorderios / LabRecorderiOS)
 // so Debug (dev) installs do not overwrite this app on device.
+
+// Explicit so Release does not share Debug's Dropbox app key.
+// Callback scheme is db-$(DROPBOX_APP_KEY).
+DROPBOX_APP_KEY = 590973n13sbhq24

@@ -33,6 +33,59 @@ import Testing
     #expect(replaced == "LabRecorder_2026-01-02_03-04-05_test-host.xdf")
 }
 
+@Test func recordingFileNameExpandsDatetimeBeforeDate() {
+    var components = DateComponents()
+    components.calendar = Calendar(identifier: .gregorian)
+    components.timeZone = TimeZone(secondsFromGMT: 0)
+    components.year = 2026
+    components.month = 1
+    components.day = 2
+    components.hour = 3
+    components.minute = 4
+    components.second = 5
+    let date = components.date!
+
+    let name = RecordingFileName.fileName(
+        template: "%hostname_%date_%time_%datetime.xdf",
+        at: date,
+        hostName: "Lab Host"
+    )
+    #expect(name.hasPrefix("Lab_Host_2026-01-02_03-04-05_2026-01-02T03-04-05"))
+    #expect(name.hasSuffix("Z.xdf"))
+    #expect(!name.contains("%"))
+}
+
+@Test func recordingFileNameResolvesUnderStudyRoot() {
+    var components = DateComponents()
+    components.calendar = Calendar(identifier: .gregorian)
+    components.timeZone = TimeZone(secondsFromGMT: 0)
+    components.year = 2026
+    components.month = 1
+    components.day = 2
+    let date = components.date!
+
+    let path = RecordingFileName.resolvedPath(
+        studyRoot: "/studies",
+        template: "%date/run.xdf",
+        at: date,
+        hostName: "host"
+    )
+    #expect(path == "/studies/2026-01-02/run.xdf")
+}
+
+@Test func recordingFileNameUniquePathSuffixesReservedFile() {
+    let preferred = "/tmp/LabRecorder_eeg.xdf"
+    let unique = RecordingFileName.uniquePath(preferred: preferred, reserved: preferred) { _ in false }
+    #expect(unique == "/tmp/LabRecorder_eeg_2.xdf")
+}
+
+@Test func recordingFileNameUniquePathSkipsExistingSuffixes() {
+    let preferred = "/tmp/run.xdf"
+    let taken = Set([preferred, "/tmp/run_2.xdf"])
+    let unique = RecordingFileName.uniquePath(preferred: preferred, reserved: "") { taken.contains($0) }
+    #expect(unique == "/tmp/run_3.xdf")
+}
+
 @Test func recordingFileStoreListsAndDeletesXDF() throws {
     let fm = FileManager.default
     let root = fm.temporaryDirectory.appendingPathComponent("lr_store_\(UUID().uuidString)", isDirectory: true)
@@ -73,6 +126,44 @@ import Testing
         try store.delete(item, activeRecordingPath: fileURL.path)
     }
     #expect(fm.fileExists(atPath: fileURL.path))
+}
+
+@Test func dropboxUnlinksStoredClientWhenAppKeyChangesOrLegacyTokenExists() {
+    #expect(
+        DropboxRecordingUploader.shouldUnlinkStoredDropboxClient(
+            recordedAppKey: "release-key",
+            currentAppKey: "dev-key",
+            hasAuthorizedClient: true
+        )
+    )
+    #expect(
+        DropboxRecordingUploader.shouldUnlinkStoredDropboxClient(
+            recordedAppKey: "release-key",
+            currentAppKey: "dev-key",
+            hasAuthorizedClient: false
+        )
+    )
+    #expect(
+        DropboxRecordingUploader.shouldUnlinkStoredDropboxClient(
+            recordedAppKey: nil,
+            currentAppKey: "dev-key",
+            hasAuthorizedClient: true
+        )
+    )
+    #expect(
+        !DropboxRecordingUploader.shouldUnlinkStoredDropboxClient(
+            recordedAppKey: nil,
+            currentAppKey: "release-key",
+            hasAuthorizedClient: false
+        )
+    )
+    #expect(
+        !DropboxRecordingUploader.shouldUnlinkStoredDropboxClient(
+            recordedAppKey: "release-key",
+            currentAppKey: "release-key",
+            hasAuthorizedClient: true
+        )
+    )
 }
 
 @Test func dropboxRemotePathJoinsFolderAndFileName() {
