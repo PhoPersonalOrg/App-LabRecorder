@@ -14,6 +14,7 @@ struct SegmentedLayoutHeaderView: View {
         HStack(alignment: .center, spacing: LabRecorderDesignTokens.Spacing.md) {
             HStack(spacing: 10) {
                 Image(usesDevAppIcon ? "AppIconDev" : "AppIcon", bundle: .module)
+                    .renderingMode(.original)
                     .resizable()
                     .interpolation(.high)
                     .scaledToFit()
