@@ -169,6 +169,21 @@ ios_device() {
   xcrun xcdevice list | python3 -c "$IOS_DEVICE_PY" "$mode" "$query"
 }
 
+# Codesign and provisioning errors are easier to read in Xcode than in the xcodebuild log.
+open_xcode_after_build_failure() {
+  local project="$ROOT/ios/LabRecorderiOS.xcworkspace"
+  if [[ ! -e "$project" && -e "$ROOT/ios/LabRecorderiOS.xcodeproj" ]]; then
+    project="$ROOT/ios/LabRecorderiOS.xcodeproj"
+  fi
+  echo "Build failed. Opening ${project} in Xcode…" >&2
+  if [[ -e "$project" ]]; then
+    open -a Xcode "$project" || true
+  else
+    echo "error: Xcode project not found at ${project}" >&2
+  fi
+  exit 1
+}
+
 install_cli() {
   local dest="$HOME/.local/bin/$CMD_NAME"
   mkdir -p "$HOME/.local/bin"
@@ -206,18 +221,20 @@ do_build() {
   app="$derived/Build/Products/${configuration}-iphoneos/LabRecorderiOS.app"
 
   echo "Building LabRecorder ${flavor_lc} (${configuration}) for ${device_label} (${udid})…"
-  xcodebuild \
+  if ! xcodebuild \
     -workspace "$ROOT/ios/LabRecorderiOS.xcworkspace" \
     -scheme LabRecorderiOS \
     -configuration "$configuration" \
     -destination "platform=iOS,id=${udid}" \
     -allowProvisioningUpdates \
     -derivedDataPath "$derived" \
-    build
+    build; then
+    open_xcode_after_build_failure
+  fi
 
   if [[ ! -d "$app" ]]; then
     echo "error: built app not found at $app" >&2
-    exit 1
+    open_xcode_after_build_failure
   fi
 
   echo "Installing ${app}…"
