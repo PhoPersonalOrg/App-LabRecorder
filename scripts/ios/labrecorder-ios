@@ -176,12 +176,50 @@ open_xcode_after_build_failure() {
     project="$ROOT/ios/LabRecorderiOS.xcodeproj"
   fi
   echo "Build failed. Opening ${project} in Xcode…" >&2
-  if [[ -e "$project" ]]; then
-    open -a Xcode "$project" || true
-  else
+  if [[ ! -e "$project" ]]; then
     echo "error: Xcode project not found at ${project}" >&2
+    exit 1
+  fi
+  # xcodes registers the versioned bundle (Xcode-26.6.0.app). Open that path.
+  local developer_dir xcode_app
+  developer_dir="$(xcode-select -p)"
+  xcode_app="$(cd "$developer_dir/../.." && pwd -P)"
+  if [[ -d "$xcode_app" ]]; then
+    open -a "$xcode_app" "$project" || true
+  else
+    open "$project" || true
   fi
   exit 1
+}
+
+# Xcode Locations can keep products in a workspace-relative DerivedData folder
+# even when -derivedDataPath is set. Ask xcodebuild where this configuration lands.
+resolve_built_app() {
+  local configuration="$1"
+  local derived="$2"
+  local settings products
+  settings="$(
+    xcodebuild \
+      -workspace "$ROOT/ios/LabRecorderiOS.xcworkspace" \
+      -scheme LabRecorderiOS \
+      -configuration "$configuration" \
+      -destination "generic/platform=iOS" \
+      -derivedDataPath "$derived" \
+      -showBuildSettings 2>/dev/null || true
+  )"
+  while IFS= read -r products; do
+    if [[ -n "$products" && -d "$products/LabRecorderiOS.app" ]]; then
+      printf '%s\n' "$products/LabRecorderiOS.app"
+      return 0
+    fi
+  done < <(printf '%s\n' "$settings" | awk -F ' = ' '/^[[:space:]]*BUILT_PRODUCTS_DIR = / { print $2 }')
+
+  local fallback="$derived/Build/Products/${configuration}-iphoneos/LabRecorderiOS.app"
+  if [[ -d "$fallback" ]]; then
+    printf '%s\n' "$fallback"
+    return 0
+  fi
+  return 1
 }
 
 install_cli() {
@@ -218,7 +256,6 @@ do_build() {
   device_label="${line#*$'\t'}"
 
   local derived="$ROOT/build/DerivedData"
-  app="$derived/Build/Products/${configuration}-iphoneos/LabRecorderiOS.app"
 
   echo "Building LabRecorder ${flavor_lc} (${configuration}) for ${device_label} (${udid})…"
   if ! xcodebuild \
@@ -232,8 +269,8 @@ do_build() {
     open_xcode_after_build_failure
   fi
 
-  if [[ ! -d "$app" ]]; then
-    echo "error: built app not found at $app" >&2
+  if ! app="$(resolve_built_app "$configuration" "$derived")"; then
+    echo "error: built app not found under $derived or the Xcode products directory" >&2
     open_xcode_after_build_failure
   fi
 
