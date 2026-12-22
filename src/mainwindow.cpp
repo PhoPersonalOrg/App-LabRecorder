@@ -624,6 +624,15 @@ void MainWindow::stopRecording() {
 void MainWindow::selectAllStreams() {
 	for (int i = 0; i < ui->streamList->count(); i++) {
 		QListWidgetItem *item = ui->streamList->item(i);
+		// IOGraph_Mouse is a high-rate position stream. Leave it unchecked
+		// unless the user checks that row. Match both resolved items (name
+		// role) and missing "Name (Host)" rows.
+		const QString streamName = item->data(kRoleStreamName).toString();
+		const QString label = streamName.isEmpty() ? item->text() : streamName;
+		if (label == QLatin1String("IOGraph_Mouse")
+			|| label.startsWith(QLatin1String("IOGraph_Mouse "))) {
+			continue;
+		}
 		item->setCheckState(Qt::Checked);
 	}
 }
